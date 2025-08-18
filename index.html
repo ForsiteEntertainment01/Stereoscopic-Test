@@ -1,130 +1,65 @@
-<!doctype html>
-<html lang="en">
-<head>
-  <meta charset="utf-8" />
-  <title>Cardboard Stereo IPD Control (A-Frame 1.0.4)</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="https://aframe.io/releases/1.0.4/aframe.min.js"></script>
-  <style>
-    html,body { height:100%; margin:0; background:black; overflow:hidden; }
-    /* two scenes side-by-side */
-    .eyeScene {
-      position: absolute; top:0; height:100%; width:50%; margin:0; padding:0;
-    }
-    #leftScene { left: 0; }
-    #rightScene { left: 50%; }
+<html>
+  <head>
+    <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  </head>
+  <body style="margin: 0; overflow: hidden; background: black;">
+    <a-scene vr-mode-ui="enabled: true" embedded>
+      <!-- Left and Right video assets -->
+      <a-assets>
+        <video id="leftVideo" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline loop="true">
+          <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Left+Eye.mp4" type="video/mp4">
+        </video>
+        <video id="rightVideo" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline loop="true">
+          <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Right+Eye.mp4" type="video/mp4">
+        </video>
+      </a-assets>
 
-    /* UI overlays */
-    #ui {
-      position: absolute; left:50%; transform:translateX(-50%);
-      bottom:16px; z-index: 999; color:white; text-align:center;
-      font-family:system-ui,Arial;
-    }
-    #startButton {
-      background: rgba(0,0,0,0.7); color:white; border:1px solid #fff;
-      padding:0.6rem 1rem; border-radius:8px; cursor:pointer; margin-bottom:8px;
-    }
-    #ipdRow { display:flex; gap:8px; align-items:center; justify-content:center; }
-    #ipdRange { width:260px; }
-    #note { font-size:0.8rem; color:#ddd; margin-top:6px; }
-  </style>
-</head>
-<body>
+      <!-- Left eye sphere -->
+      <a-videosphere 
+        src="#leftVideo" 
+        stereo="eye: left"
+        rotation="0 0 0"
+        side="back">
+      </a-videosphere>
 
-  <!-- UI -->
-  <div id="ui">
-    <div id="startButton">Tap to Start Stereo</div>
-    <div id="ipdRow" style="display:none;">
-      <label style="font-size:0.95rem;">IPD</label>
-      <input id="ipdRange" type="range" min="50" max="80" value="64" />
-      <div id="ipdValue">64 mm</div>
+      <!-- Right eye sphere -->
+      <a-videosphere 
+        src="#rightVideo" 
+        stereo="eye: right"
+        rotation="0 0 0"
+        side="back">
+      </a-videosphere>
+
+      <!-- Camera with stereo setup -->
+      <a-entity camera look-controls wasd-controls>
+      </a-entity>
+    </a-scene>
+
+    <!-- Start Button -->
+    <div id="startBtn" 
+         style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
+                background:#000; color:#fff; padding:20px; border:2px solid #fff; cursor:pointer;">
+      Tap to Start Experience
     </div>
-    <div id="note">Use Cardboard headset after starting. Adjust IPD for comfort.</div>
-  </div>
 
-  <!-- LEFT eye scene -->
-  <a-scene id="leftScene" class="eyeScene" embedded>
-    <a-assets>
-      <video id="videoL" playsinline webkit-playsinline crossorigin="anonymous" muted loop preload="auto" style="display:none">
-        <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Left+Eye.mp4" type="video/mp4" />
-      </video>
-    </a-assets>
+    <script>
+      const startBtn = document.getElementById('startBtn');
+      const leftVideo = document.getElementById('leftVideo');
+      const rightVideo = document.getElementById('rightVideo');
 
-    <a-videosphere id="sphereL" src="#videoL" rotation="0 -90 0"></a-videosphere>
+      startBtn.addEventListener('click', () => {
+        // Sync videos by resetting to 0
+        leftVideo.currentTime = 0;
+        rightVideo.currentTime = 0;
 
-    <!-- Left camera; we'll update X position programmatically -->
-    <a-entity id="leftCamEntity" camera="active:true" position="-0.032 1.6 0" look-controls></a-entity>
-  </a-scene>
+        // Play both
+        Promise.all([leftVideo.play(), rightVideo.play()]).then(() => {
+          console.log("Both videos playing in sync");
+        }).catch(err => console.log("Play error:", err));
 
-  <!-- RIGHT eye scene -->
-  <a-scene id="rightScene" class="eyeScene" embedded>
-    <a-assets>
-      <video id="videoR" playsinline webkit-playsinline crossorigin="anonymous" muted loop preload="auto" style="display:none">
-        <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Right+Eye.mp4" type="video/mp4" />
-      </video>
-    </a-assets>
-
-    <a-videosphere id="sphereR" src="#videoR" rotation="0 -90 0"></a-videosphere>
-
-    <!-- Right camera -->
-    <a-entity id="rightCamEntity" camera="active:true" position="0.032 1.6 0" look-controls></a-entity>
-  </a-scene>
-
-<script>
-(function () {
-  const startButton = document.getElementById('startButton');
-  const ipdRow = document.getElementById('ipdRow');
-  const ipdRange = document.getElementById('ipdRange');
-  const ipdValue = document.getElementById('ipdValue');
-
-  // Video elements (in DOM, not in A-Frame assets lookup)
-  const videoL = document.getElementById('videoL');
-  const videoR = document.getElementById('videoR');
-
-  // A-Frame camera entities
-  const leftCamEnt = document.getElementById('leftCamEntity');
-  const rightCamEnt = document.getElementById('rightCamEntity');
-
-  // initial IPD in mm (default slider value)
-  function setIPD_mm(mm) {
-    const halfMeters = (mm / 1000) / 2.0; // convert mm -> meters and half
-    // set camera X positions (negative left, positive right)
-    leftCamEnt.setAttribute('position', `${-halfMeters} 1.6 0`);
-    rightCamEnt.setAttribute('position', `${halfMeters} 1.6 0`);
-    ipdValue.textContent = `${mm} mm`;
-  }
-
-  // Hook up slider
-  ipdRange.addEventListener('input', (ev) => {
-    setIPD_mm(parseFloat(ev.target.value));
-  });
-
-  // Start both videos on user gesture and tie to spheres
-  startButton.addEventListener('click', async () => {
-    try {
-      // user gesture: play both videos (iOS requires play on the actual video element)
-      await Promise.all([ videoL.play(), videoR.play() ]);
-
-      // assign the videos to the visuals (should already be connected via src="#videoL/#videoR")
-      // hide start button and show ipd controls
-      startButton.style.display = 'none';
-      ipdRow.style.display = 'flex';
-
-      // initial IPD value applied
-      setIPD_mm(parseFloat(ipdRange.value));
-
-      console.log('Stereo videos playing — adjust IPD.');
-    } catch (err) {
-      console.error('Failed to start videos:', err);
-      startButton.textContent = 'Tap Again to Start';
-    }
-  });
-
-  // accessibility: if user leaves page, pause videos
-  window.addEventListener('pagehide', () => { try { videoL.pause(); videoR.pause(); } catch (e) {} });
-
-})();
-</script>
-
-</body>
+        // Hide button after starting
+        startBtn.style.display = 'none';
+      });
+    </script>
+  </body>
 </html>
