@@ -1,66 +1,43 @@
 <html>
   <head>
     <script src="https://aframe.io/releases/1.0.4/aframe.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/gh/oscarmarinmiro/aframe-stereo-component/dist/aframe-stereo-component.min.js"></script>
   </head>
-  <body style="margin: 0; overflow: hidden; background: black;">
-    <a-scene vr-mode-ui="enabled: true" embedded>
-      <!-- Left and Right video assets -->
-      <a-assets>
-        <video id="leftVideo" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline loop="true">
-          <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Left+Eye.mp4" type="video/mp4">
-        </video>
-        <video id="rightVideo" preload="auto" crossorigin="anonymous" playsinline webkit-playsinline loop="true">
-          <source src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Right+Eye.mp4" type="video/mp4">
-        </video>
-      </a-assets>
+  <body>
+    <button id="startButton" style="position:absolute;z-index:10;">
+      Tap to Start Experience
+    </button>
 
-      <!-- Left eye sphere -->
-      <a-videosphere 
-        src="#leftVideo" 
-        stereo="eye: left"
-        rotation="0 0 0"
-        side="back">
-      </a-videosphere>
+    <a-scene vr-mode-ui="enabled: true">
+      <!-- Left Eye Video -->
+      <video id="leftVideo" src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Left+Eye.mp4" 
+             crossorigin="anonymous" playsinline webkit-playsinline></video>
 
-      <!-- Right eye sphere -->
-      <a-videosphere 
-        src="#rightVideo" 
-        stereo="eye: right"
-        rotation="0 0 0"
-        side="back">
-      </a-videosphere>
+      <!-- Right Eye Video -->
+      <video id="rightVideo" src="https://vr-streaming-hosting-test.s3.us-east-2.amazonaws.com/Right+Eye.mp4" 
+             crossorigin="anonymous" playsinline webkit-playsinline></video>
 
-      <!-- Camera with stereo setup -->
-      <a-entity camera look-controls wasd-controls>
-      </a-entity>
+      <!-- Sphere for Left Eye -->
+      <a-videosphere src="#leftVideo" stereo="left"></a-videosphere>
+
+      <!-- Sphere for Right Eye -->
+      <a-videosphere src="#rightVideo" stereo="right"></a-videosphere>
     </a-scene>
 
-    <!-- Start Button -->
-    <div id="startBtn" 
-         style="position:absolute; top:50%; left:50%; transform:translate(-50%, -50%);
-                background:#000; color:#fff; padding:20px; border:2px solid #fff; cursor:pointer;">
-      Tap to Start Experience
-    </div>
-
     <script>
-      const startBtn = document.getElementById('startBtn');
-      const leftVideo = document.getElementById('leftVideo');
-      const rightVideo = document.getElementById('rightVideo');
+      const startBtn = document.getElementById("startButton");
+      const leftVid = document.getElementById("leftVideo");
+      const rightVid = document.getElementById("rightVideo");
 
-      startBtn.addEventListener('click', () => {
-        // Sync videos by resetting to 0
-        leftVideo.currentTime = 0;
-        rightVideo.currentTime = 0;
-
-        // Play both
-        Promise.all([leftVideo.play(), rightVideo.play()]).then(() => {
-          console.log("Both videos playing in sync");
-        }).catch(err => console.log("Play error:", err));
-
-        // Hide button after starting
-        startBtn.style.display = 'none';
+      startBtn.addEventListener("click", async () => {
+        try {
+          await leftVid.play();
+          await rightVid.play();
+          startBtn.style.display = "none"; // hide button
+        } catch (e) {
+          console.error("Autoplay blocked:", e);
+        }
       });
     </script>
   </body>
 </html>
-
